@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { BookingChat } from "@/components/appointments/booking-chat";
+import { VoiceBookingChat } from "@/components/appointments/voice-booking-chat";
 import {
   Search,
   MapPin,
@@ -18,6 +19,8 @@ import {
   Loader2,
   CalendarDays,
   ChevronRight,
+  Mic,
+  MessageSquare,
 } from "lucide-react";
 
 const SPECIALTIES = [
@@ -74,6 +77,35 @@ export default function DoctorSearchPage() {
     null,
   );
   const [chatKey, setChatKey] = useState(0); // re-mounts BookingChat on doctor change
+  const [mode, setMode] = useState<"text" | "voice">("voice");
+  const [currentPatient, setCurrentPatient] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+
+  // Fetch the logged-in patient from Supabase auth
+  useEffect(() => {
+    async function fetchPatient() {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
+
+      // Get the patient's display name from the profiles table
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("full_name")
+        .eq("id", user.id)
+        .single();
+
+      setCurrentPatient({
+        id: user.id,
+        name: profile?.full_name ?? user.user_metadata?.full_name ?? "Patient",
+      });
+    }
+    fetchPatient();
+  }, []);
 
   const fetchDoctors = useCallback(async () => {
     setLoading(true);
@@ -317,21 +349,63 @@ export default function DoctorSearchPage() {
             <p className="text-sm font-medium text-[--color-dark]">
               Schedule appointment
             </p>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 w-7 p-0 rounded-full text-muted-foreground hover:text-[--color-dark]"
-              onClick={() => setSelectedDoctor(null)}
-            >
-              <X className="size-3.5" />
-            </Button>
+            <div className="flex items-center gap-2">
+              <div className="flex items-center bg-muted/60 rounded-lg p-0.5">
+                <button
+                  onClick={() => {
+                    setMode("voice");
+                    setChatKey((k) => k + 1);
+                  }}
+                  className={`flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-all ${
+                    mode === "voice"
+                      ? "bg-[--color-primary] text-white shadow-sm"
+                      : "text-muted-foreground hover:text-[--color-dark]"
+                  }`}
+                >
+                  <Mic className="size-3" />
+                  Voice
+                </button>
+                <button
+                  onClick={() => {
+                    setMode("text");
+                    setChatKey((k) => k + 1);
+                  }}
+                  className={`flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-all ${
+                    mode === "text"
+                      ? "bg-[--color-primary] text-white shadow-sm"
+                      : "text-muted-foreground hover:text-[--color-dark]"
+                  }`}
+                >
+                  <MessageSquare className="size-3" />
+                  Text
+                </button>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 w-7 p-0 rounded-full text-muted-foreground hover:text-[--color-dark]"
+                onClick={() => setSelectedDoctor(null)}
+              >
+                <X className="size-3.5" />
+              </Button>
+            </div>
           </div>
           <div className="flex-1 min-h-0">
-            <BookingChat
-              key={chatKey}
-              doctorId={selectedDoctor.id}
-              doctorName={selectedDoctor.full_name}
-            />
+            {mode === "voice" ? (
+              <VoiceBookingChat
+                key={`voice-${chatKey}`}
+                doctorId={selectedDoctor.id}
+                doctorName={selectedDoctor.full_name}
+                patientId={currentPatient?.id}
+                patientName={currentPatient?.name}
+              />
+            ) : (
+              <BookingChat
+                key={`text-${chatKey}`}
+                doctorId={selectedDoctor.id}
+                doctorName={selectedDoctor.full_name}
+              />
+            )}
           </div>
         </div>
       )}

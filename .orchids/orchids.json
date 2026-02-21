@@ -1,0 +1,7 @@
+{
+  "projectId": "8cd6f4c8-bc2b-4c07-82c0-f96d1e6ca30a",
+  "createdAt": 1771684364008,
+  "version": "1.0",
+  "startupCommands": ["pnpm install; pnpm dev"],
+  "templateId": "any"
+}
