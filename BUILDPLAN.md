@@ -80,8 +80,9 @@ cavista-hacks/
 ├── BUILDPLAN.md                    # This document
 ├── start.md                        # Original brief
 │
-├── app/                            # Next.js App Router
-│   ├── layout.tsx                  # Root layout (fonts, providers, metadata)
+├── src/                            # All source under src/ (scaffold default)
+│   └── app/                        # Next.js App Router
+│       ├── layout.tsx              # Root layout (fonts, providers, metadata)
 │   ├── page.tsx                    # Landing page / marketing
 │   ├── globals.css                 # Tailwind + CSS variables (color palette)
 │   │
@@ -198,9 +199,9 @@ cavista-hacks/
 │   ├── sw.js                       # Service worker (basic offline)
 │   └── icons/                      # App icons (192, 512)
 │
-├── tailwind.config.ts
+├── postcss.config.mjs              # Tailwind v4 PostCSS plugin (no tailwind.config.ts)
 ├── next.config.ts
-├── tsconfig.json
+├── tsconfig.json                   # paths: @/* → ./src/*
 ├── package.json
 └── .env.local                      # All env vars (Supabase, LiveKit, Google)
 ```
@@ -270,17 +271,7 @@ SUPABASE_SERVICE_ROLE_KEY=           # Same service role key
    }
    ```
 
-4. **Edit the scaffold's `tailwind.config.ts`** — extend the generated config to add the CSS variable colors:
-
-   ```ts
-   colors: {
-     primary: 'var(--color-primary)',
-     secondary: 'var(--color-secondary)',
-     accent: 'var(--color-accent)',
-     dark: 'var(--color-dark)',
-     light: 'var(--color-light)',
-   }
-   ```
+4. **Note: Tailwind v4 has no `tailwind.config.ts`** — colors are registered via the `@theme inline` block inside `globals.css`. This is already handled in step 3 above with the `@theme inline` block. No separate config file needed.
 
 5. **Edit the scaffold's `app/layout.tsx`** to add:
    - Google Fonts: Plus Jakarta Sans (headings) + DM Sans (body) via `next/font/google`

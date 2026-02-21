@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+/* ─── Design Tokens ─────────────────────────────────────── */
+:root {
+  --color-primary: #1189c9;
+  --color-secondary: #32b3db;
+  --color-accent: #3ce1d3;
+  --color-dark: #333333;
+  --color-light: #fbfcfe;
+}
+
+/* ─── Tailwind v4 Theme Registration ────────────────────── */
+/* Exposes tokens as Tailwind utilities: bg-primary, text-accent, etc. */
+@theme inline {
+  --color-primary: var(--color-primary);
+  --color-secondary: var(--color-secondary);
+  --color-accent: var(--color-accent);
+  --color-dark: var(--color-dark);
+  --color-light: var(--color-light);
+
+  --font-heading: var(--font-plus-jakarta);
+  --font-body: var(--font-dm-sans);
+}
+
+/* ─── Base Styles ───────────────────────────────────────── */
+body {
+  background: var(--color-light);
+  color: var(--color-dark);
+  font-family: var(--font-dm-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-plus-jakarta), system-ui, sans-serif;
+}
