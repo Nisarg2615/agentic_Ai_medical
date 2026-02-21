@@ -1,6 +1,16 @@
 {
   "version": 1,
   "skills": {
+    "ai-elements": {
+      "source": "existential-birds/beagle",
+      "sourceType": "github",
+      "computedHash": "6f3ec42da7d13bbacc64f9a61d9c4dd2bc3c17a94dbd8a3cd583e2d42a9df7bd"
+    },
+    "ai-sdk": {
+      "source": "vercel/ai",
+      "sourceType": "github",
+      "computedHash": "58ce68f628890c3925aea2b5435a649251ac182057541045c68fc19a27aaa0ec"
+    },
     "frontend-design": {
       "source": "anthropics/skills",
       "sourceType": "github",
