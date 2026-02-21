@@ -6,12 +6,22 @@ Run with:
     uv run python main.py dev
 
 Stack:
-  STT  → Deepgram Nova-3 (multilingual, supports Hindi)
-  LLM  → OpenAI GPT-4o
-  TTS  → Cartesia Sonic-3 (Hindi voice)
+  STT  → Deepgram Nova-3 (multilingual, supports Hindi / English / 30+ languages)
+  LLM  → OpenAI GPT-4o  (vision-enabled for triage, 4o for booking)
+  TTS  → Cartesia Sonic-3
   VAD  → Silero
   Turn → Multilingual turn detector
+
+Routing strategy:
+  AgentServer only supports ONE rtc_session handler, so we dispatch internally:
+    Room name starts with "triage-"  → TriageAgent  (7-step pre-consult interview)
+    Everything else                  → BookingAgent (appointment booking)
+  Both room types are created with agentName="medprep-agent" in the frontend.
 """
+
+import asyncio
+import json
+import logging
 
 from dotenv import load_dotenv
 
@@ -21,125 +31,174 @@ from livekit.plugins import cartesia, noise_cancellation, openai, silero
 from livekit.plugins.turn_detector.multilingual import MultilingualModel
 
 from agents.booking_agent import BookingAgent
+from agents.triage_agent import TriageAgent
 
 load_dotenv(".env.local")
 
+log = logging.getLogger(__name__)
 
-# ── Cartesia Hindi voice ID ──────────────────────────────────────────────────
-# "Aarti - Conversationalist" – a Cartesia Hindi female voice.
-# You can swap this for any Cartesia voice that supports Hindi.
-# Browse voices at https://play.cartesia.ai/
+# ── Cartesia voice IDs ───────────────────────────────────────────────────────
+# "Aarti - Conversationalist" – Cartesia Hindi/English bilingual female voice
 CARTESIA_HINDI_VOICE_ID = "9cebb910-d4b7-4a4a-85a4-12c79137724c"
-
 
 server = AgentServer()
 
 
-@server.rtc_session(agent_name="medprep-booking-agent")
-async def booking_agent(ctx: agents.JobContext):
-    """Entry point for the appointment-booking voice agent."""
+def _noise_cancel(params):
+    if params.participant.kind == rtc.ParticipantKind.PARTICIPANT_KIND_SIP:
+        return noise_cancellation.BVCTelephony()
+    return noise_cancellation.BVC()
 
-    # Read room metadata set by the frontend when creating the room.
-    # IMPORTANT: Use ctx.job.room.metadata (proto Room from server) NOT ctx.room.metadata
-    # (rtc Room which hasn't connected yet and has no metadata).
-    metadata = ctx.job.room.metadata or ""
-    doctor_id: str | None = None
-    doctor_name: str | None = None
-    patient_id: str | None = None
-    patient_name: str | None = None
 
-    import logging
-    logging.info(f"[MedPrep] Room metadata from ctx.job.room: {metadata!r}")
+def _parse_metadata(raw: str) -> dict:
+    if not raw:
+        return {}
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        return {}
 
-    if metadata:
-        import json
 
-        try:
-            meta = json.loads(metadata)
-            doctor_id = meta.get("doctor_id")
-            doctor_name = meta.get("doctor_name")
-            patient_id = meta.get("patient_id")
-            patient_name = meta.get("patient_name")
-        except json.JSONDecodeError:
-            pass
+@server.rtc_session(agent_name="medprep-agent")
+async def medprep_session(ctx: agents.JobContext):
+    """
+    Single entry point for all MedPrep rooms.
+    Routes to TriageAgent or BookingAgent based on room name prefix.
+    """
+    room_name = ctx.job.room.name or ""
+    meta = _parse_metadata(ctx.job.room.metadata or "")
 
-    import logging
-    logging.info(f"[MedPrep] Parsed → doctor_id={doctor_id}, doctor_name={doctor_name}, patient_id={patient_id}, patient_name={patient_name}")
+    log.info(f"[MedPrep] New session → room={room_name!r}, meta={meta}")
 
-    session = AgentSession(
-        # STT: Deepgram Nova-3 with multilingual model – auto-detects Hindi, English, etc.
-        stt="deepgram/nova-3:multi",
-        # LLM: OpenAI GPT-4o via Vercel AI Gateway proxy
-        llm=openai.LLM(
-            model="gpt-4o",
-            base_url="https://ai-gateway.vercel.sh/v1",
-        ),
-        # TTS: Cartesia Sonic-3 with a Hindi-capable voice (using Cartesia API directly)
-        tts=cartesia.TTS(
-            model="sonic-3",
-            voice=CARTESIA_HINDI_VOICE_ID,
-            language="hi",
-        ),
-        # VAD: Silero Voice Activity Detection
-        vad=silero.VAD.load(),
-        # Turn detection: Multilingual model (handles Hindi + English code-switching)
-        turn_detection=MultilingualModel(),
+    # ── Build shared session components ─────────────────────────────────────
+    # Tune Silero VAD to reduce CPU inference load on macOS:
+    # - higher activation_threshold → fewer false triggers
+    # - shorter min_silence_duration → faster turn detection
+    vad = silero.VAD.load(
+        activation_threshold=0.65,
+        min_silence_duration=0.3,
+        min_speech_duration=0.05,
     )
+    turn_detection = MultilingualModel()
 
-    import asyncio
-    import json as _json
-    import logging as _logging
+    # ── Route: triage vs booking ─────────────────────────────────────────────
+    is_triage = room_name.startswith("triage-")
 
-    @session.on("user_input_transcribed")
-    def on_user_transcribed(event) -> None:  # type: ignore[no-untyped-def]
-        """Re-broadcast user STT transcript to the room via data channel.
+    if is_triage:
+        log.info("[MedPrep] → Dispatching to TriageAgent")
 
-        The frontend listens on topic 'user_transcript' with useDataChannel.
-        """
-        payload = _json.dumps({
-            "text": event.transcript,
-            "is_final": event.is_final,
-        })
-        _logging.info(f"[MedPrep] Publishing user transcript via data channel: {payload}")
+        appointment_id = meta.get("appointment_id")
+        patient_id = meta.get("patient_id")
+        doctor_id = meta.get("doctor_id")
+        patient_name = meta.get("patient_name")
 
-        async def _publish() -> None:
-            try:
-                await ctx.room.local_participant.publish_data(
-                    payload, topic="user_transcript"
-                )
-                _logging.info("[MedPrep] User transcript published OK")
-            except Exception as exc:
-                _logging.error(f"[MedPrep] publish_data failed: {exc}")
+        session = AgentSession(
+            stt="deepgram/nova-3:multi",
+            llm=openai.LLM(
+                model="gpt-4o",
+                base_url="https://ai-gateway.vercel.sh/v1",
+            ),
+            tts=cartesia.TTS(
+                model="sonic-3",
+                voice=CARTESIA_HINDI_VOICE_ID,
+                language="en",
+            ),
+            vad=vad,
+            turn_detection=turn_detection,
+        )
 
-        asyncio.ensure_future(_publish())
+        # Re-broadcast user STT transcripts to the frontend
+        @session.on("user_input_transcribed")
+        def _on_user_transcript(event) -> None:  # type: ignore[no-untyped-def]
+            payload = json.dumps({"text": event.transcript, "is_final": event.is_final})
 
-    await session.start(
-        room=ctx.room,
-        agent=BookingAgent(
-            doctor_id=doctor_id,
-            doctor_name=doctor_name,
-            patient_id=patient_id,
-            patient_name=patient_name,
-        ),
-        room_options=room_io.RoomOptions(
-            audio_input=room_io.AudioInputOptions(
-                noise_cancellation=lambda params: (
-                    noise_cancellation.BVCTelephony()
-                    if params.participant.kind == rtc.ParticipantKind.PARTICIPANT_KIND_SIP
-                    else noise_cancellation.BVC()
+            async def _pub():
+                try:
+                    await ctx.room.local_participant.publish_data(
+                        payload, topic="user_transcript"
+                    )
+                except Exception as exc:
+                    log.error(f"[Triage] publish user_transcript failed: {exc}")
+
+            asyncio.ensure_future(_pub())
+
+        await session.start(
+            room=ctx.room,
+            agent=TriageAgent(
+                appointment_id=appointment_id,
+                patient_id=patient_id,
+                doctor_id=doctor_id,
+                patient_name=patient_name,
+                room_name=room_name,
+            ),
+            room_options=room_io.RoomOptions(
+                audio_input=room_io.AudioInputOptions(
+                    noise_cancellation=_noise_cancel,
                 ),
             ),
-        ),
-    )
+        )
+        # TriageAgent.on_enter() fires automatically and starts the interview
 
-    # Greet the user
-    await session.generate_reply(
-        instructions=(
-            "Greet the patient warmly. Introduce yourself as MedPrep AI's appointment booking assistant. "
-            "Ask how you can help them today. Keep it to one or two sentences. "
-            "If you know the doctor's name, mention that you can help book with that doctor."
-        ),
-    )
+    else:
+        log.info("[MedPrep] → Dispatching to BookingAgent")
+
+        doctor_id = meta.get("doctor_id")
+        doctor_name = meta.get("doctor_name")
+        patient_id = meta.get("patient_id")
+        patient_name = meta.get("patient_name")
+
+        session = AgentSession(
+            stt="deepgram/nova-3:multi",
+            llm=openai.LLM(
+                model="gpt-4o",
+                base_url="https://ai-gateway.vercel.sh/v1",
+            ),
+            tts=cartesia.TTS(
+                model="sonic-3",
+                voice=CARTESIA_HINDI_VOICE_ID,
+                language="hi",
+            ),
+            vad=vad,
+            turn_detection=turn_detection,
+        )
+
+        @session.on("user_input_transcribed")
+        def _on_user_transcript_booking(event) -> None:  # type: ignore[no-untyped-def]
+            payload = json.dumps({"text": event.transcript, "is_final": event.is_final})
+
+            async def _pub():
+                try:
+                    await ctx.room.local_participant.publish_data(
+                        payload, topic="user_transcript"
+                    )
+                except Exception as exc:
+                    log.error(f"[Booking] publish user_transcript failed: {exc}")
+
+            asyncio.ensure_future(_pub())
+
+        await session.start(
+            room=ctx.room,
+            agent=BookingAgent(
+                doctor_id=doctor_id,
+                doctor_name=doctor_name,
+                patient_id=patient_id,
+                patient_name=patient_name,
+            ),
+            room_options=room_io.RoomOptions(
+                audio_input=room_io.AudioInputOptions(
+                    noise_cancellation=_noise_cancel,
+                ),
+            ),
+        )
+
+        await session.generate_reply(
+            instructions=(
+                "Greet the patient warmly. Introduce yourself as MedPrep AI's "
+                "appointment booking assistant. Ask how you can help them today. "
+                "Keep it to one or two sentences. "
+                "If you know the doctor's name, mention you can help book with that doctor."
+            ),
+        )
 
 
 if __name__ == "__main__":

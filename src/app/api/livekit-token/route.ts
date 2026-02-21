@@ -15,14 +15,83 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json().catch(() => ({}));
-  const { doctorId, doctorName, patientId, patientName } = body as {
+  const {
+    mode = "booking",
+    doctorId,
+    doctorName,
+    patientId,
+    patientName,
+    appointmentId,
+    doctorIdForTriage,
+  } = body as {
+    mode?: "booking" | "triage";
     doctorId?: string;
     doctorName?: string;
     patientId?: string;
     patientName?: string;
+    // triage-specific fields
+    appointmentId?: string;
+    doctorIdForTriage?: string;
   };
 
-  // ── Room & participant identifiers ──────────────────────────────────────
+  const httpUrl = LIVEKIT_URL.replace(/^wss:\/\//, "https://");
+  const roomService = new RoomServiceClient(
+    httpUrl,
+    LIVEKIT_API_KEY,
+    LIVEKIT_API_SECRET,
+  );
+
+  // ── Triage mode ───────────────────────────────────────────────────────────
+  if (mode === "triage") {
+    if (!appointmentId) {
+      return NextResponse.json(
+        { error: "appointmentId is required for triage mode" },
+        { status: 400 },
+      );
+    }
+
+    const roomName = `triage-${appointmentId}`;
+    const participantIdentity = `patient_${patientId ?? Date.now()}`;
+    const participantDisplayName = patientName ?? "Patient";
+
+    const metadata = JSON.stringify({
+      appointment_id: appointmentId,
+      patient_id: patientId ?? null,
+      doctor_id: doctorIdForTriage ?? null,
+      patient_name: patientName ?? null,
+    });
+
+    await roomService.createRoom({
+      name: roomName,
+      emptyTimeout: 300, // 5 min — triage sessions can run long
+      departureTimeout: 60,
+      metadata,
+      agents: [{ agentName: "medprep-agent" }],
+    } as CreateOptions);
+
+    const token = new AccessToken(LIVEKIT_API_KEY, LIVEKIT_API_SECRET, {
+      identity: participantIdentity,
+      name: participantDisplayName,
+      ttl: "60m", // Triage can take up to 60 min
+    });
+
+    token.addGrant({
+      room: roomName,
+      roomJoin: true,
+      canPublish: true,
+      canSubscribe: true,
+      canPublishData: true,
+    });
+
+    return NextResponse.json({
+      serverUrl: LIVEKIT_URL,
+      roomName,
+      participantName: participantDisplayName,
+      participantToken: await token.toJwt(),
+    });
+  }
+
+  // ── Booking mode (default) ────────────────────────────────────────────────
   const roomName = `booking_${doctorId ?? "general"}_${Date.now()}`;
   const participantIdentity = `patient_${patientId ?? Date.now()}`;
   const participantDisplayName = patientName ?? "Patient";
@@ -35,25 +104,14 @@ export async function POST(req: NextRequest) {
     patient_name: patientName ?? null,
   });
 
-  // ── Create room with explicit agent dispatch ────────────────────────────
-  // Convert wss:// URL to https:// for the REST API
-  const httpUrl = LIVEKIT_URL.replace(/^wss:\/\//, "https://");
-
-  const roomService = new RoomServiceClient(
-    httpUrl,
-    LIVEKIT_API_KEY,
-    LIVEKIT_API_SECRET,
-  );
-
   await roomService.createRoom({
     name: roomName,
     emptyTimeout: 60,
     departureTimeout: 30,
     metadata,
-    agents: [{ agentName: "medprep-booking-agent" }],
+    agents: [{ agentName: "medprep-agent" }],
   } as CreateOptions);
 
-  // ── Generate participant access token ───────────────────────────────────
   const token = new AccessToken(LIVEKIT_API_KEY, LIVEKIT_API_SECRET, {
     identity: participantIdentity,
     name: participantDisplayName,
