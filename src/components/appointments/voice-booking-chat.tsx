@@ -1,26 +1,17 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   LiveKitRoom,
   RoomAudioRenderer,
   useVoiceAssistant,
   BarVisualizer,
-  useTranscriptions,
   VoiceAssistantControlBar,
   type AgentState,
 } from "@livekit/components-react";
 import "@livekit/components-styles";
-import {
-  Mic,
-  Phone,
-  PhoneOff,
-  Loader2,
-  MessageSquare,
-  Volume2,
-} from "lucide-react";
+import { Phone, PhoneOff, Loader2, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 
@@ -137,20 +128,6 @@ export function VoiceBookingChat({
 
 function VoiceSession({ onDisconnect }: { onDisconnect: () => void }) {
   const { state, audioTrack } = useVoiceAssistant();
-  const rawSegments = useTranscriptions();
-
-  // Derive chat-like messages from transcription segments
-  const messages = useMemo(() => {
-    return rawSegments
-      .filter((seg) => seg.text.trim())
-      .map((seg) => ({
-        id: seg.streamInfo.id,
-        role: seg.participantInfo.identity.startsWith("patient_")
-          ? ("user" as const)
-          : ("assistant" as const),
-        text: seg.text,
-      }));
-  }, [rawSegments]);
 
   const agentStateLabel = (s: AgentState) => {
     switch (s) {
@@ -209,49 +186,6 @@ function VoiceSession({ onDisconnect }: { onDisconnect: () => void }) {
           />
           {agentStateLabel(state)}
         </div>
-      </div>
-
-      {/* Transcript area */}
-      <div className="flex-1 min-h-0 border-t border-border/30">
-        <ScrollArea className="h-full px-4 py-3">
-          {messages.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full text-center py-8">
-              <MessageSquare className="size-8 text-muted-foreground/30 mb-2" />
-              <p className="text-xs text-muted-foreground">
-                Conversation will appear here…
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {messages.map((msg) => (
-                <div
-                  key={msg.id}
-                  className={`flex gap-2 ${msg.role === "user" ? "justify-end" : "justify-start"}`}
-                >
-                  {msg.role === "assistant" && (
-                    <div className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[--color-primary]/10 mt-0.5">
-                      <Volume2 className="size-3 text-[--color-primary]" />
-                    </div>
-                  )}
-                  <div
-                    className={`rounded-2xl px-3 py-2 text-sm max-w-[80%] ${
-                      msg.role === "user"
-                        ? "bg-[--color-primary] text-white rounded-br-md"
-                        : "bg-muted/60 text-[--color-dark] rounded-bl-md"
-                    }`}
-                  >
-                    {msg.text}
-                  </div>
-                  {msg.role === "user" && (
-                    <div className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[--color-secondary]/10 mt-0.5">
-                      <Mic className="size-3 text-[--color-secondary]" />
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </ScrollArea>
       </div>
 
       {/* Controls */}

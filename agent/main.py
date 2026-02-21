@@ -86,6 +86,33 @@ async def booking_agent(ctx: agents.JobContext):
         turn_detection=MultilingualModel(),
     )
 
+    import asyncio
+    import json as _json
+    import logging as _logging
+
+    @session.on("user_input_transcribed")
+    def on_user_transcribed(event) -> None:  # type: ignore[no-untyped-def]
+        """Re-broadcast user STT transcript to the room via data channel.
+
+        The frontend listens on topic 'user_transcript' with useDataChannel.
+        """
+        payload = _json.dumps({
+            "text": event.transcript,
+            "is_final": event.is_final,
+        })
+        _logging.info(f"[MedPrep] Publishing user transcript via data channel: {payload}")
+
+        async def _publish() -> None:
+            try:
+                await ctx.room.local_participant.publish_data(
+                    payload, topic="user_transcript"
+                )
+                _logging.info("[MedPrep] User transcript published OK")
+            except Exception as exc:
+                _logging.error(f"[MedPrep] publish_data failed: {exc}")
+
+        asyncio.ensure_future(_publish())
+
     await session.start(
         room=ctx.room,
         agent=BookingAgent(
