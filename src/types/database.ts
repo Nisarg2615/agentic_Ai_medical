@@ -17,6 +17,7 @@ export type Database = {
       appointments: {
         Row: {
           chief_complaint: string | null;
+          consultation_transcript: Json | null;
           created_at: string | null;
           doctor_id: string;
           duration_minutes: number | null;
@@ -32,6 +33,7 @@ export type Database = {
         };
         Insert: {
           chief_complaint?: string | null;
+          consultation_transcript?: Json | null;
           created_at?: string | null;
           doctor_id: string;
           duration_minutes?: number | null;
@@ -47,6 +49,7 @@ export type Database = {
         };
         Update: {
           chief_complaint?: string | null;
+          consultation_transcript?: Json | null;
           created_at?: string | null;
           doctor_id?: string;
           duration_minutes?: number | null;

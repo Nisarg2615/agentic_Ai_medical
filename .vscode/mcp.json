@@ -1,9 +1,13 @@
 {
-	"servers": {
-		"supabase": {
-			"type": "http",
-			"url": "https://mcp.supabase.com/mcp?project_ref=hjnyquuifwibjosjfrjv"
-		}
-	},
-	"inputs": []
+  "servers": {
+    "supabase": {
+      "type": "http",
+      "url": "https://mcp.supabase.com/mcp?project_ref=hjnyquuifwibjosjfrjv"
+    },
+    "frontend_champa- Docs": {
+      "type": "sse",
+      "url": "https://gitmcp.io/Tokyo-25125/frontend_champa-"
+    }
+  },
+  "inputs": []
 }

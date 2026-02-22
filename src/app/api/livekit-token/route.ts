@@ -23,15 +23,17 @@ export async function POST(req: NextRequest) {
     patientName,
     appointmentId,
     doctorIdForTriage,
+    language,
   } = body as {
-    mode?: "booking" | "triage";
+    mode?: "booking" | "triage" | "scribe";
     doctorId?: string;
     doctorName?: string;
     patientId?: string;
     patientName?: string;
-    // triage-specific fields
+    // triage / scribe fields
     appointmentId?: string;
     doctorIdForTriage?: string;
+    language?: string; // scribe STT language, e.g. "hi", "ta", "te", "en"
   };
 
   const httpUrl = LIVEKIT_URL.replace(/^wss:\/\//, "https://");
@@ -73,6 +75,56 @@ export async function POST(req: NextRequest) {
       identity: participantIdentity,
       name: participantDisplayName,
       ttl: "60m", // Triage can take up to 60 min
+    });
+
+    token.addGrant({
+      room: roomName,
+      roomJoin: true,
+      canPublish: true,
+      canSubscribe: true,
+      canPublishData: true,
+    });
+
+    return NextResponse.json({
+      serverUrl: LIVEKIT_URL,
+      roomName,
+      participantName: participantDisplayName,
+      participantToken: await token.toJwt(),
+    });
+  }
+
+  // ── Scribe mode ──────────────────────────────────────────────────────────
+  if (mode === "scribe") {
+    if (!appointmentId) {
+      return NextResponse.json(
+        { error: "appointmentId is required for scribe mode" },
+        { status: 400 },
+      );
+    }
+
+    const roomName = `scribe-${appointmentId}`;
+    const participantIdentity = `doctor_${doctorId ?? Date.now()}`;
+    const participantDisplayName = doctorName ?? "Doctor";
+
+    const metadata = JSON.stringify({
+      appointment_id: appointmentId,
+      doctor_id: doctorId ?? null,
+      patient_id: patientId ?? null,
+      language: language ?? "hi", // default: Hindi handles Hindi+English code-switching
+    });
+
+    await roomService.createRoom({
+      name: roomName,
+      emptyTimeout: 3600, // 1 hour — consultations can be long
+      departureTimeout: 60,
+      metadata,
+      agents: [{ agentName: "scribe-agent" }],
+    } as CreateOptions);
+
+    const token = new AccessToken(LIVEKIT_API_KEY, LIVEKIT_API_SECRET, {
+      identity: participantIdentity,
+      name: participantDisplayName,
+      ttl: "120m",
     });
 
     token.addGrant({

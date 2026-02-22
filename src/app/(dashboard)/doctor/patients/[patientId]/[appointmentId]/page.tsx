@@ -18,6 +18,7 @@ import {
 import Link from "next/link";
 import { DocumentChat } from "@/components/doctor/document-chat";
 import { TriageSummary } from "@/components/doctor/triage-summary";
+import { ScribePanel } from "@/components/doctor/scribe-panel";
 
 export const metadata = {
   title: "Appointment Review — Triova Ai",
@@ -105,7 +106,8 @@ export default async function DoctorAppointmentReviewPage({
       duration_minutes,
       chief_complaint,
       doctor_id,
-      patient_id
+      patient_id,
+      consultation_transcript
     `,
     )
     .eq("id", appointmentId)
@@ -123,6 +125,13 @@ export default async function DoctorAppointmentReviewPage({
     .single();
 
   if (!patient) notFound();
+
+  // Fetch doctor profile for display name
+  const { data: doctorProfile } = await adminDb
+    .from("profiles")
+    .select("full_name")
+    .eq("id", user.id)
+    .single();
 
   // Fetch uploaded documents
   const { data: documents } = await adminDb
@@ -201,6 +210,26 @@ export default async function DoctorAppointmentReviewPage({
           </Badge>
         </CardContent>
       </Card>
+
+      {/* AI Scribe Panel */}
+      <ScribePanel
+        appointmentId={appointmentId}
+        patientId={patientId}
+        doctorId={user.id}
+        doctorName={doctorProfile?.full_name ?? "Doctor"}
+        patientName={patient.full_name}
+        existingTranscript={
+          appointment.consultation_transcript as
+            | {
+                speaker: string;
+                label: string;
+                text: string;
+                timestamp: number;
+                is_final: boolean;
+              }[]
+            | null
+        }
+      />
 
       {/* Main content: Documents + Chat side by side */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
