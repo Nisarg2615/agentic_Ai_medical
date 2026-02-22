@@ -107,7 +107,8 @@ export default async function DoctorAppointmentReviewPage({
       chief_complaint,
       doctor_id,
       patient_id,
-      consultation_transcript
+      consultation_transcript,
+      consultation_analysis
     `,
     )
     .eq("id", appointmentId)
@@ -229,6 +230,7 @@ export default async function DoctorAppointmentReviewPage({
               }[]
             | null
         }
+        existingAnalysis={appointment.consultation_analysis ?? null}
       />
 
       {/* Main content: Documents + Chat side by side */}

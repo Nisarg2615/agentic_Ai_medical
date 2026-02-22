@@ -18,7 +18,13 @@ import {
   AlertCircle,
   Languages,
   Clock,
+  Stethoscope,
+  RefreshCw,
 } from "lucide-react";
+import { useChat } from "@ai-sdk/react";
+import { DefaultChatTransport } from "ai";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -49,6 +55,7 @@ interface ScribePanelProps {
   doctorName: string;
   patientName: string;
   existingTranscript?: TranscriptEntry[] | null;
+  existingAnalysis?: string | null;
 }
 
 type ScribeState =
@@ -333,7 +340,6 @@ function ScribeActive({
               </p>
             </div>
           )}
-
         </div>
       </div>
     </div>
@@ -458,6 +464,7 @@ export function ScribePanel({
   doctorName,
   patientName,
   existingTranscript,
+  existingAnalysis,
 }: ScribePanelProps) {
   const [state, setState] = useState<ScribeState>(
     existingTranscript && existingTranscript.length > 0 ? "done" : "idle",
@@ -469,6 +476,31 @@ export function ScribePanel({
   );
   const [error, setError] = useState<string | null>(null);
   const [language, setLanguage] = useState("hi");
+  const analysisTriggeredRef = useRef(false);
+
+  // ── AI clinical analysis stream ─────────────────────────────────────────
+  const {
+    messages: analysisMessages,
+    sendMessage: sendAnalysis,
+    status: analysisStatus,
+  } = useChat({
+    transport: new DefaultChatTransport({
+      api: "/api/scribe/analyze",
+      body: { appointmentId },
+    }),
+  });
+
+  // Derive what to display: live session result > persisted from DB
+  const assistantAnalysis =
+    analysisMessages
+      .find((m) => m.role === "assistant")
+      ?.parts?.filter(
+        (p): p is { type: "text"; text: string } => p.type === "text",
+      )
+      .map((p) => p.text)
+      .join("") ?? null;
+
+  const displayAnalysis = assistantAnalysis ?? existingAnalysis ?? null;
 
   const handleStart = useCallback(async () => {
     setState("connecting");
@@ -503,12 +535,24 @@ export function ScribePanel({
     }
   }, [appointmentId, doctorId, doctorName, patientId, language]);
 
-  const handleStopped = useCallback((transcript: TranscriptEntry[]) => {
-    setSavedTranscript(transcript);
-    setState("done");
-    setToken(null);
-    setServerUrl(null);
-  }, []);
+  const handleStopped = useCallback(
+    (transcript: TranscriptEntry[]) => {
+      setSavedTranscript(transcript);
+      setState("done");
+      setToken(null);
+      setServerUrl(null);
+
+      // Auto-trigger clinical analysis
+      if (!analysisTriggeredRef.current && transcript.length > 0) {
+        analysisTriggeredRef.current = true;
+        const transcriptText = transcript
+          .map((e) => `${e.label || e.speaker}: ${e.text}`)
+          .join("\n");
+        sendAnalysis({ text: transcriptText });
+      }
+    },
+    [sendAnalysis],
+  );
 
   const handleDisconnect = useCallback(() => {
     if (state === "scribing") {
@@ -662,6 +706,59 @@ export function ScribePanel({
               <Mic className="size-4" />
               Try Again
             </Button>
+          </div>
+        )}
+
+        {/* Clinical analysis — auto-streams after scribing stops */}
+        {(displayAnalysis ||
+          analysisStatus === "submitted" ||
+          analysisStatus === "streaming") && (
+          <div className="rounded-xl border border-border/40 bg-white overflow-hidden">
+            {/* Header */}
+            <div className="flex items-center gap-2 px-3 py-2 border-b border-border/40 bg-violet-50/60">
+              <Stethoscope className="size-4 text-violet-600" />
+              <p className="text-xs font-semibold text-violet-700 flex-1">
+                Clinical Analysis
+              </p>
+              {(analysisStatus === "submitted" ||
+                analysisStatus === "streaming") && (
+                <div className="flex items-center gap-1.5 text-[10px] text-violet-500 font-medium">
+                  <Loader2 className="size-3 animate-spin" />
+                  Analysing…
+                </div>
+              )}
+              {analysisStatus === "ready" && assistantAnalysis && (
+                <button
+                  onClick={() => {
+                    analysisTriggeredRef.current = false;
+                    const text = savedTranscript
+                      .map((e) => `${e.label || e.speaker}: ${e.text}`)
+                      .join("\n");
+                    if (text) sendAnalysis({ text });
+                  }}
+                  className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-violet-600 transition-colors"
+                >
+                  <RefreshCw className="size-3" />
+                  Re-analyse
+                </button>
+              )}
+            </div>
+
+            {/* Streamed markdown content */}
+            <div className="px-3 py-2.5 max-h-96 overflow-y-auto">
+              {displayAnalysis ? (
+                <div className="prose prose-sm prose-slate max-w-none [&_h2]:text-xs [&_h2]:font-semibold [&_h2]:uppercase [&_h2]:tracking-wider [&_h2]:text-violet-700 [&_h2]:mt-3 [&_h2]:mb-1 [&_h2]:first:mt-0 [&_p]:text-xs [&_p]:text-[--color-dark] [&_p]:leading-relaxed [&_li]:text-xs [&_li]:text-[--color-dark] [&_li]:leading-relaxed [&_strong]:font-semibold [&_ul]:my-1 [&_ol]:my-1 [&_ul]:pl-4 [&_ol]:pl-4">
+                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                    {displayAnalysis}
+                  </ReactMarkdown>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 py-4 text-xs text-muted-foreground">
+                  <Loader2 className="size-3.5 animate-spin" />
+                  Generating ICD codes, treatments, and medications…
+                </div>
+              )}
+            </div>
           </div>
         )}
       </CardContent>
