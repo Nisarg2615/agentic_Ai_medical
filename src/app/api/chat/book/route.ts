@@ -28,8 +28,8 @@ export async function POST(request: Request) {
     : "No specific doctor has been pre-selected. Ask which doctor the patient wants to see.";
 
   const now = new Date();
-  const currentDateTime = now.toLocaleString("en-US", {
-    timeZone: "Asia/Dubai", // adjust to your server/user timezone if needed
+  const currentDateTime = now.toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
     weekday: "long",
     year: "numeric",
     month: "long",
@@ -38,7 +38,9 @@ export async function POST(request: Request) {
     minute: "2-digit",
     timeZoneName: "short",
   });
-  const todayISO = now.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }); // YYYY-MM-DD
+  const todayISO = now.toLocaleDateString("en-CA", {
+    timeZone: "Asia/Kolkata",
+  }); // YYYY-MM-DD
 
   const result = streamText({
     model: "minimax/minimax-m2.1",
@@ -58,7 +60,8 @@ Rules:
 - Be warm, concise, and professional — 1-3 sentences per reply
 - When the patient says "today", "tomorrow", "next Monday" etc., resolve it to a concrete YYYY-MM-DD date using the current date above before calling checkAvailability
 - When asked for availability, call checkAvailability immediately with the resolved date
-- Present slots clearly: "9:00 AM – 9:30 AM", "9:30 AM – 10:00 AM", etc.
+- Present slots clearly: "9:00 AM – 9:30 AM IST", "9:30 AM – 10:00 AM IST", etc.
+- Slot times are provided as ISO 8601 strings in IST (UTC+5:30). Display them in IST when speaking to the patient.
 - Once the patient picks a slot, confirm once then call bookAppointment
 - After booking, give a friendly one-line confirmation with the date and time
 - If no slots are available, suggest trying the next available weekday

@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import {
@@ -13,6 +14,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   ArrowLeft,
+  ArrowRight,
   CalendarDays,
   Clock,
   FileText,
@@ -21,6 +23,7 @@ import {
   Heart,
   Phone,
   User,
+  MessageSquare,
 } from "lucide-react";
 
 export const metadata = {
@@ -91,8 +94,9 @@ export default async function PatientDetailPage({
 
   if (!user) redirect("/login");
 
-  // Fetch patient profile
-  const { data: patientProfile } = await supabase
+  // Fetch patient profile (use admin client to bypass RLS for cross-user reads)
+  const adminDb = createAdminClient();
+  const { data: patientProfile } = await adminDb
     .from("profiles")
     .select("full_name, avatar_url, phone")
     .eq("id", patientId)
@@ -100,8 +104,8 @@ export default async function PatientDetailPage({
 
   if (!patientProfile) notFound();
 
-  // Fetch patient medical info
-  const { data: patientMedical } = await supabase
+  // Fetch patient medical info (admin client for cross-user reads)
+  const { data: patientMedical } = await adminDb
     .from("patient_profiles")
     .select(
       "date_of_birth, blood_type, allergies, medications, medical_history, emergency_contact_name, emergency_contact_phone",
@@ -110,7 +114,7 @@ export default async function PatientDetailPage({
     .single();
 
   // Fetch appointments for this patient with this doctor
-  const { data: appointments } = await supabase
+  const { data: appointments } = await adminDb
     .from("appointments")
     .select("id, scheduled_at, status, urgency, chief_complaint")
     .eq("doctor_id", user.id)
@@ -118,7 +122,7 @@ export default async function PatientDetailPage({
     .order("scheduled_at", { ascending: false });
 
   // Fetch triage records
-  const { data: triageRecords } = await supabase
+  const { data: triageRecords } = await adminDb
     .from("triage_records")
     .select(
       "id, chief_complaint, ai_summary, urgency_assessment, created_at, appointment_id",
@@ -318,9 +322,10 @@ export default async function PatientDetailPage({
               {appointments.map((apt) => {
                 const urgency = urgencyConfig[apt.urgency ?? "routine"];
                 return (
-                  <div
+                  <Link
                     key={apt.id}
-                    className="flex items-center gap-3 rounded-lg border border-border/40 p-3"
+                    href={`/doctor/patients/${patientId}/${apt.id}`}
+                    className="flex items-center gap-3 rounded-lg border border-border/40 p-3 hover:bg-slate-50/50 hover:border-[--color-primary]/20 transition-all group"
                   >
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
@@ -345,7 +350,11 @@ export default async function PatientDetailPage({
                     >
                       {urgency.label}
                     </Badge>
-                  </div>
+                    <div className="flex items-center gap-1 text-xs text-muted-foreground group-hover:text-[--color-primary] transition-colors shrink-0">
+                      <MessageSquare className="size-3.5" />
+                      <ArrowRight className="size-3.5" />
+                    </div>
+                  </Link>
                 );
               })}
             </div>

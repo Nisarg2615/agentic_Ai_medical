@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import {
@@ -84,8 +85,9 @@ export default async function PatientHomePage() {
     .eq("id", user.id)
     .single();
 
-  // Fetch upcoming appointments with doctor info
-  const { data: appointments } = await supabase
+  // Fetch upcoming appointments with doctor info (admin client to bypass RLS for cross-user reads)
+  const adminDb = createAdminClient();
+  const { data: appointments } = await adminDb
     .from("appointments")
     .select(
       `

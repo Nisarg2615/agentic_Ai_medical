@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import {
@@ -100,13 +101,14 @@ export default async function DoctorHomePage() {
     .eq("id", user.id)
     .single();
 
-  // Today's appointments (patient queue)
+  // Today's appointments (patient queue) — use admin client for cross-user profile reads
+  const adminDb = createAdminClient();
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
   const todayEnd = new Date();
   todayEnd.setHours(23, 59, 59, 999);
 
-  const { data: todayAppointments } = await supabase
+  const { data: todayAppointments } = await adminDb
     .from("appointments")
     .select(
       `
@@ -125,12 +127,12 @@ export default async function DoctorHomePage() {
     .order("scheduled_at", { ascending: true });
 
   // Stats
-  const { count: totalPatients } = await supabase
+  const { count: totalPatients } = await adminDb
     .from("appointments")
     .select("patient_id", { count: "exact", head: true })
     .eq("doctor_id", user.id);
 
-  const { count: completedToday } = await supabase
+  const { count: completedToday } = await adminDb
     .from("appointments")
     .select("id", { count: "exact", head: true })
     .eq("doctor_id", user.id)
@@ -138,7 +140,7 @@ export default async function DoctorHomePage() {
     .gte("scheduled_at", todayStart.toISOString())
     .lte("scheduled_at", todayEnd.toISOString());
 
-  const { count: triageReady } = await supabase
+  const { count: triageReady } = await adminDb
     .from("appointments")
     .select("id", { count: "exact", head: true })
     .eq("doctor_id", user.id)
@@ -315,7 +317,7 @@ export default async function DoctorHomePage() {
               return (
                 <Link
                   key={apt.id}
-                  href={`/doctor/patients/${apt.patient_id}`}
+                  href={`/doctor/patients/${apt.patient_id}/${apt.id}`}
                   className="block group"
                 >
                   <Card className="border-border/40 shadow-sm hover:shadow-md transition-all duration-200 bg-white group-hover:border-[--color-primary]/20">

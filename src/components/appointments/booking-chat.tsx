@@ -11,6 +11,7 @@ import {
   MessageContent,
   MessageResponse,
 } from "@/components/ai-elements/message";
+import { Shimmer } from "@/components/ai-elements/shimmer";
 import {
   PromptInput,
   PromptInputBody,
@@ -96,14 +97,7 @@ export function BookingChat({
             </p>
           </div>
           <div className="ml-auto">
-            {status === "streaming" || status === "submitted" ? (
-              <div className="flex items-center gap-1.5 text-[11px] text-[--color-primary]">
-                <Loader2 className="size-3 animate-spin" />
-                <span>Thinking…</span>
-              </div>
-            ) : (
-              <div className="size-2 rounded-full bg-[--color-accent]" />
-            )}
+            <div className="size-2 rounded-full bg-[--color-accent]" />
           </div>
         </div>
 
@@ -269,6 +263,15 @@ export function BookingChat({
                   })}
                 </Message>
               ))}
+              {(status === "streaming" || status === "submitted") && (
+                <Message from="assistant">
+                  <MessageContent>
+                    <Shimmer duration={1.5} className="text-sm">
+                      Finding the best time for you...
+                    </Shimmer>
+                  </MessageContent>
+                </Message>
+              )}
             </ConversationContent>
           )}
           <ConversationScrollButton />

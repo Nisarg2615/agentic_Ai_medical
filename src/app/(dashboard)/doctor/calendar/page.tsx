@@ -1,36 +1,90 @@
-import { Card, CardContent } from "@/components/ui/card";
-import { CalendarDays } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { redirect } from "next/navigation";
+import { DoctorCalendarView } from "@/components/doctor/calendar-view";
 
 export const metadata = {
   title: "Calendar — MedPrep AI",
 };
 
-export default function DoctorCalendarPage() {
+export default async function DoctorCalendarPage() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) redirect("/login");
+
+  const adminDb = createAdminClient();
+
+  // Check Google Calendar connection status
+  const { data: doctorProfile } = await adminDb
+    .from("doctor_profiles")
+    .select("google_refresh_token")
+    .eq("id", user.id)
+    .single();
+
+  const isCalendarConnected = !!doctorProfile?.google_refresh_token;
+
+  // Fetch all appointments for this doctor (past 30 days + future 90 days)
+  const rangeStart = new Date();
+  rangeStart.setDate(rangeStart.getDate() - 30);
+  const rangeEnd = new Date();
+  rangeEnd.setDate(rangeEnd.getDate() + 90);
+
+  const { data: appointments } = await adminDb
+    .from("appointments")
+    .select(
+      `
+      id,
+      scheduled_at,
+      status,
+      urgency,
+      chief_complaint,
+      duration_minutes,
+      patient_id,
+      patient:profiles!appointments_patient_id_fkey(full_name, avatar_url)
+    `,
+    )
+    .eq("doctor_id", user.id)
+    .gte("scheduled_at", rangeStart.toISOString())
+    .lte("scheduled_at", rangeEnd.toISOString())
+    .neq("status", "cancelled")
+    .order("scheduled_at", { ascending: true });
+
+  const formattedAppointments = (appointments ?? []).map((apt) => {
+    const patient = apt.patient as unknown as {
+      full_name: string;
+      avatar_url: string | null;
+    };
+    return {
+      id: apt.id,
+      scheduled_at: apt.scheduled_at,
+      status: apt.status ?? "scheduled",
+      urgency: apt.urgency ?? "routine",
+      chief_complaint: apt.chief_complaint,
+      duration_minutes: apt.duration_minutes ?? 30,
+      patient_id: apt.patient_id,
+      patient_name: patient?.full_name ?? "Unknown Patient",
+      patient_avatar: patient?.avatar_url ?? null,
+    };
+  });
+
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6 max-w-5xl">
       <div>
         <h1 className="font-heading text-2xl font-bold text-[--color-dark]">
           Calendar
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Manage your availability and view scheduled appointments
+          View your scheduled appointments and manage availability
         </p>
       </div>
 
-      <Card className="border-dashed border-2 border-border/60 bg-muted/30">
-        <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-          <div className="flex size-14 items-center justify-center rounded-2xl bg-[--color-primary]/8 mb-4">
-            <CalendarDays className="size-7 text-[--color-primary]" />
-          </div>
-          <h3 className="font-heading font-semibold text-[--color-dark] mb-1">
-            Calendar Integration
-          </h3>
-          <p className="text-sm text-muted-foreground max-w-sm">
-            Google Calendar integration will be set up in Phase 3. Connect your
-            calendar from Settings to get started.
-          </p>
-        </CardContent>
-      </Card>
+      <DoctorCalendarView
+        appointments={formattedAppointments}
+        isCalendarConnected={isCalendarConnected}
+      />
     </div>
   );
 }

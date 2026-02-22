@@ -56,9 +56,9 @@ export async function getFreeBusySlots(
   const calendarId = dp.google_calendar_id ?? "primary";
   const accessToken = await getAccessToken(dp.google_refresh_token);
 
-  // Build timeMin / timeMax for the date (business hours 08:00–18:00)
-  const timeMin = new Date(`${date}T08:00:00`).toISOString();
-  const timeMax = new Date(`${date}T18:00:00`).toISOString();
+  // Build timeMin / timeMax for the date (business hours 08:00–18:00 IST = UTC+5:30)
+  const timeMin = new Date(`${date}T08:00:00+05:30`).toISOString();
+  const timeMax = new Date(`${date}T18:00:00+05:30`).toISOString();
 
   const fbRes = await fetch("https://www.googleapis.com/calendar/v3/freeBusy", {
     method: "POST",
@@ -82,11 +82,18 @@ export async function getFreeBusySlots(
   const busy: Array<{ start: string; end: string }> =
     fbData.calendars?.[calendarId]?.busy ?? [];
 
-  // Generate all 30-minute slots within business hours
+  // Helper to format a Date as an ISO string with IST offset (+05:30)
+  const toISTISOString = (d: Date): string => {
+    const istOffset = 5 * 60 + 30; // minutes
+    const local = new Date(d.getTime() + istOffset * 60 * 1000);
+    return local.toISOString().replace("Z", "+05:30");
+  };
+
+  // Generate all 30-minute slots within business hours (IST)
   const slots: TimeSlot[] = [];
   const slotDuration = 30 * 60 * 1000; // ms
-  let cursor = new Date(`${date}T08:00:00`).getTime();
-  const end = new Date(`${date}T18:00:00`).getTime();
+  let cursor = new Date(`${date}T08:00:00+05:30`).getTime();
+  const end = new Date(`${date}T18:00:00+05:30`).getTime();
 
   while (cursor + slotDuration <= end) {
     const slotStart = new Date(cursor);
@@ -100,8 +107,8 @@ export async function getFreeBusySlots(
 
     if (!isBusy) {
       slots.push({
-        start: slotStart.toISOString(),
-        end: slotEnd.toISOString(),
+        start: toISTISOString(slotStart),
+        end: toISTISOString(slotEnd),
       });
     }
 

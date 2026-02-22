@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
@@ -64,7 +65,8 @@ export default async function DoctorPatientsPage() {
   if (!user) redirect("/login");
 
   // Get all appointments for this doctor, unique patients
-  const { data: appointments } = await supabase
+  const adminDb = createAdminClient();
+  const { data: appointments } = await adminDb
     .from("appointments")
     .select(
       `

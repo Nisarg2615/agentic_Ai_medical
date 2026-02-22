@@ -7,8 +7,11 @@ Next.js route at src/lib/tools/ and src/lib/google/calendar.ts).
 from __future__ import annotations
 
 import os
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any
+from zoneinfo import ZoneInfo
+
+IST = ZoneInfo("Asia/Kolkata")
 
 import httpx
 from supabase import create_client, Client
@@ -65,9 +68,12 @@ async def check_availability(doctor_id: str, date: str) -> dict[str, Any]:
         calendar_id = dp.get("google_calendar_id") or "primary"
         access_token = await _get_access_token(dp["google_refresh_token"])
 
-        # Build time range (business hours 08:00–18:00)
-        time_min = f"{date}T08:00:00Z"
-        time_max = f"{date}T18:00:00Z"
+        # Build time range for business hours 08:00–18:00 IST
+        year, month, day = int(date[:4]), int(date[5:7]), int(date[8:10])
+        day_start_ist = datetime(year, month, day, 8, 0, 0, tzinfo=IST)
+        day_end_ist = datetime(year, month, day, 18, 0, 0, tzinfo=IST)
+        time_min = day_start_ist.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        time_max = day_end_ist.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
         async with httpx.AsyncClient() as client:
             fb_resp = await client.post(
@@ -84,19 +90,18 @@ async def check_availability(doctor_id: str, date: str) -> dict[str, Any]:
 
         busy = fb_data.get("calendars", {}).get(calendar_id, {}).get("busy", [])
 
-        # Generate 30-minute slots
+        # Generate 30-minute slots in IST
         slot_duration = timedelta(minutes=30)
-        cursor = datetime.fromisoformat(f"{date}T08:00:00")
-        end = datetime.fromisoformat(f"{date}T18:00:00")
+        cursor = day_start_ist
         slots: list[dict[str, str]] = []
 
-        while cursor + slot_duration <= end:
+        while cursor + slot_duration <= day_end_ist:
             slot_start = cursor
             slot_end = cursor + slot_duration
 
             is_busy = any(
-                slot_start < datetime.fromisoformat(b["end"].replace("Z", "+00:00")).replace(tzinfo=None)
-                and slot_end > datetime.fromisoformat(b["start"].replace("Z", "+00:00")).replace(tzinfo=None)
+                slot_start < datetime.fromisoformat(b["end"].replace("Z", "+00:00")).astimezone(IST)
+                and slot_end > datetime.fromisoformat(b["start"].replace("Z", "+00:00")).astimezone(IST)
                 for b in busy
             )
 
@@ -181,8 +186,8 @@ async def book_appointment(
         google_event_id = event_data["id"]
 
         # Compute duration
-        start_dt = datetime.fromisoformat(slot_start.replace("Z", "+00:00"))
-        end_dt = datetime.fromisoformat(slot_end.replace("Z", "+00:00"))
+        start_dt = datetime.fromisoformat(slot_start)
+        end_dt = datetime.fromisoformat(slot_end)
         duration_minutes = int((end_dt - start_dt).total_seconds() / 60)
 
         # Insert into appointments table

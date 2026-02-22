@@ -1,9 +1,10 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { redirect } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { CalendarDays, Clock, Video } from "lucide-react";
+import { CalendarDays, Clock, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 
@@ -58,7 +59,9 @@ export default async function PatientAppointmentsPage() {
 
   if (!user) redirect("/login");
 
-  const { data: appointments } = await supabase
+  // Use admin client to bypass RLS for cross-user profile reads
+  const adminDb = createAdminClient();
+  const { data: appointments } = await adminDb
     .from("appointments")
     .select(
       `
@@ -114,56 +117,57 @@ export default async function PatientAppointmentsPage() {
             };
 
             return (
-              <Card
+              <Link
                 key={apt.id}
-                className="border-border/40 shadow-sm bg-white"
+                href={`/patient/appointments/${apt.id}`}
+                className="block group"
               >
-                <CardContent className="flex items-center gap-4 p-4">
-                  <Avatar className="size-11 ring-2 ring-[--color-primary]/10 shrink-0">
-                    <AvatarFallback className="bg-gradient-to-br from-[--color-primary]/15 to-[--color-secondary]/10 text-[--color-primary] font-semibold text-sm">
-                      {getInitials(doctor?.full_name ?? "Dr")}
-                    </AvatarFallback>
-                  </Avatar>
+                <Card className="border-border/40 shadow-sm bg-white transition-all duration-200 group-hover:shadow-md group-hover:border-[--color-primary]/20">
+                  <CardContent className="flex items-center gap-4 p-4">
+                    <Avatar className="size-11 ring-2 ring-[--color-primary]/10 shrink-0">
+                      <AvatarFallback className="bg-gradient-to-br from-[--color-primary]/15 to-[--color-secondary]/10 text-[--color-primary] font-semibold text-sm">
+                        {getInitials(doctor?.full_name ?? "Dr")}
+                      </AvatarFallback>
+                    </Avatar>
 
-                  <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-sm text-[--color-dark] truncate">
-                      Dr. {doctor?.full_name ?? "Unknown"}
-                    </p>
-                    <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
-                      <CalendarDays className="size-3.5" />
-                      <span>{formatDate(apt.scheduled_at)}</span>
-                      <span className="text-border">•</span>
-                      <Clock className="size-3.5" />
-                      <span>{formatTime(apt.scheduled_at)}</span>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-sm text-[--color-dark] truncate">
+                        Dr. {doctor?.full_name ?? "Unknown"}
+                      </p>
+                      <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+                        <CalendarDays className="size-3.5" />
+                        <span>{formatDate(apt.scheduled_at)}</span>
+                        <span className="text-border">•</span>
+                        <Clock className="size-3.5" />
+                        <span>{formatTime(apt.scheduled_at)}</span>
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <Badge
-                      variant="outline"
-                      className={`text-[10px] font-medium rounded-full px-2 py-0.5 ${
-                        statusStyles[apt.status ?? "scheduled"]
-                      }`}
-                    >
-                      {formatStatus(apt.status ?? "scheduled")}
-                    </Badge>
-
-                    {apt.status === "scheduled" && (
-                      <Button
-                        size="sm"
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Badge
                         variant="outline"
-                        asChild
-                        className="rounded-lg border-[--color-primary]/20 text-[--color-primary] hover:bg-[--color-primary]/5 text-xs"
+                        className={`text-[10px] font-medium rounded-full px-2 py-0.5 ${
+                          statusStyles[apt.status ?? "scheduled"]
+                        }`}
                       >
-                        <Link href={`/patient/triage/${apt.id}`}>
-                          <Video className="size-3.5" />
-                          Start Triage
-                        </Link>
-                      </Button>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
+                        {formatStatus(apt.status ?? "scheduled")}
+                      </Badge>
+
+                      {(apt.status === "scheduled" ||
+                        apt.status === "triage_in_progress") && (
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] font-medium rounded-full px-2 py-0.5 bg-[--color-primary]/5 text-[--color-primary] border-[--color-primary]/20"
+                        >
+                          Prepare
+                        </Badge>
+                      )}
+
+                      <ChevronRight className="size-4 text-muted-foreground/40 group-hover:text-[--color-primary] transition-colors" />
+                    </div>
+                  </CardContent>
+                </Card>
+              </Link>
             );
           })}
         </div>

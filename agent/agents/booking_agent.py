@@ -12,8 +12,11 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from livekit.agents import Agent, RunContext, function_tool
+
+IST = ZoneInfo("Asia/Kolkata")
 
 
 class BookingAgent(Agent):
@@ -31,8 +34,8 @@ class BookingAgent(Agent):
         patient_id: str | None = None,
         patient_name: str | None = None,
     ) -> None:
-        now = datetime.now()
-        current_datetime = now.strftime("%A, %B %d, %Y, %I:%M %p")
+        now = datetime.now(IST)
+        current_datetime = now.strftime("%A, %B %d, %Y, %I:%M %p IST")
         today_iso = now.strftime("%Y-%m-%d")
 
         doctor_context = (
@@ -78,7 +81,7 @@ Booking Rules:
 - Be warm, concise, and professional — keep responses short for voice (1-2 sentences)
 - When the patient says "today", "tomorrow", "next Monday" etc., resolve it to a concrete YYYY-MM-DD date using the current date above before calling check_availability
 - When asked for availability, call check_availability immediately with the resolved date
-- Present slots clearly in spoken format: "9 AM to 9:30 AM", "10 AM to 10:30 AM", etc.
+- Slot times are provided as ISO 8601 strings with IST offset (+05:30). Present them in IST: "9 AM to 9:30 AM IST", "10 AM to 10:30 AM IST", etc.
 - Once the patient picks a slot, confirm once then call book_appointment
 - After booking, give a friendly one-line confirmation with the date and time
 - If no slots are available, suggest trying the next available weekday

@@ -283,6 +283,115 @@ export type Database = {
           },
         ];
       };
+      patient_documents: {
+        Row: {
+          id: string;
+          appointment_id: string;
+          patient_id: string;
+          file_name: string;
+          file_path: string;
+          file_size: number;
+          mime_type: string;
+          status: "uploading" | "processing" | "ready" | "error";
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          appointment_id: string;
+          patient_id: string;
+          file_name: string;
+          file_path: string;
+          file_size: number;
+          mime_type?: string;
+          status?: "uploading" | "processing" | "ready" | "error";
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          appointment_id?: string;
+          patient_id?: string;
+          file_name?: string;
+          file_path?: string;
+          file_size?: number;
+          mime_type?: string;
+          status?: "uploading" | "processing" | "ready" | "error";
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "patient_documents_appointment_id_fkey";
+            columns: ["appointment_id"];
+            isOneToOne: false;
+            referencedRelation: "appointments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "patient_documents_patient_id_fkey";
+            columns: ["patient_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      document_chunks: {
+        Row: {
+          id: string;
+          document_id: string;
+          patient_id: string;
+          appointment_id: string;
+          content: string;
+          embedding: number[] | null;
+          chunk_index: number;
+          metadata: Json | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          document_id: string;
+          patient_id: string;
+          appointment_id: string;
+          content: string;
+          embedding?: number[] | null;
+          chunk_index: number;
+          metadata?: Json | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          document_id?: string;
+          patient_id?: string;
+          appointment_id?: string;
+          content?: string;
+          embedding?: number[] | null;
+          chunk_index?: number;
+          metadata?: Json | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "document_chunks_document_id_fkey";
+            columns: ["document_id"];
+            isOneToOne: false;
+            referencedRelation: "patient_documents";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "document_chunks_patient_id_fkey";
+            columns: ["patient_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "document_chunks_appointment_id_fkey";
+            columns: ["appointment_id"];
+            isOneToOne: false;
+            referencedRelation: "appointments";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
