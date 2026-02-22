@@ -7,7 +7,7 @@ import Link from "next/link";
 import { DocumentUploadPanel } from "@/components/documents/document-upload-panel";
 
 export const metadata = {
-  title: "Upload Documents — MedPrep AI",
+  title: "Upload Documents — Triova Ai",
 };
 
 interface Props {

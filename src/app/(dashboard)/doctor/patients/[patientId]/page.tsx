@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 
 export const metadata = {
-  title: "Patient Detail — MedPrep AI",
+  title: "Patient Detail — Triova Ai",
 };
 
 function getInitials(name: string) {

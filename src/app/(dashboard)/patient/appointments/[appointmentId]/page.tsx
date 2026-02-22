@@ -18,7 +18,7 @@ import {
 import Link from "next/link";
 
 export const metadata = {
-  title: "Appointment — MedPrep AI",
+  title: "Appointment — Triova Ai",
 };
 
 interface Props {

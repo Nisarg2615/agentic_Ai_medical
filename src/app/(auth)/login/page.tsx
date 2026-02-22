@@ -1,7 +1,7 @@
 import { LoginForm } from "@/components/auth/login-form";
 
 export const metadata = {
-  title: "Sign In — MedPrep AI",
+  title: "Sign In — Triova Ai",
 };
 
 export default function LoginPage() {
@@ -35,7 +35,7 @@ export default function LoginPage() {
             Welcome back
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Sign in to your MedPrep AI account
+            Sign in to your Triova Ai account
           </p>
         </div>
 

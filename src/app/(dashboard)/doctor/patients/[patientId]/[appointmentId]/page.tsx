@@ -19,7 +19,7 @@ import Link from "next/link";
 import { DocumentChat } from "@/components/doctor/document-chat";
 
 export const metadata = {
-  title: "Appointment Review — MedPrep AI",
+  title: "Appointment Review — Triova Ai",
 };
 
 function getInitials(name: string) {

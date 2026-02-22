@@ -166,7 +166,7 @@ export async function createCalendarEvent(
         summary: `MedPrep: ${patientProfile?.full_name ?? "Patient"} with Dr. ${doctorProfile?.full_name ?? "Doctor"}`,
         start: { dateTime: slotStart },
         end: { dateTime: slotEnd },
-        description: "Pre-consultation appointment booked via MedPrep AI",
+        description: "Pre-consultation appointment booked via Triova Ai",
       }),
     },
   );

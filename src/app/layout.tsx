@@ -15,14 +15,14 @@ const dmSans = DM_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "MedPrep AI",
+  title: "Triova Ai",
   description:
     "AI-powered pre-consultation, appointment booking, and recovery tracking.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "MedPrep AI",
+    title: "Triova Ai",
   },
 };
 

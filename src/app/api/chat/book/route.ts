@@ -44,7 +44,7 @@ export async function POST(request: Request) {
 
   const result = streamText({
     model: "minimax/minimax-m2.1",
-    system: `You are a friendly, multilingual medical appointment booking assistant for MedPrep AI.
+    system: `You are a friendly, multilingual medical appointment booking assistant for Triova Ai.
 Your job is to help patients find and book appointments with doctors.
 
 Current date and time: ${currentDateTime}

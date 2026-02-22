@@ -152,7 +152,7 @@ export function DocumentChat({
             <PromptInputFooter className="pt-1">
               <span className="text-[10px] text-muted-foreground/60 ml-1 flex items-center gap-1">
                 <Sparkles className="size-3" />
-                RAG-powered · MedPrep AI
+                RAG-powered · Triova Ai
               </span>
               <PromptInputSubmit
                 status={status}

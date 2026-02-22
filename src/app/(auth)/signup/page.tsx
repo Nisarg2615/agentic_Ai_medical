@@ -1,7 +1,7 @@
 import { SignupForm } from "@/components/auth/signup-form";
 
 export const metadata = {
-  title: "Create Account — MedPrep AI",
+  title: "Create Account — Triova Ai",
 };
 
 export default function SignupPage() {
@@ -32,7 +32,7 @@ export default function SignupPage() {
             </svg>
           </div>
           <h1 className="font-heading text-2xl font-bold text-[--color-dark]">
-            Join MedPrep AI
+            Join Triova Ai
           </h1>
           <p className="mt-1 text-sm text-slate-500">
             Create your account to get started

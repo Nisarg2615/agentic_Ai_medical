@@ -99,7 +99,7 @@ export async function POST(request: Request) {
 
   const result = streamText({
     model: "openai/gpt-4o-mini",
-    system: `You are a medical AI assistant for doctors on MedPrep AI. You help doctors review patient information before appointments.
+    system: `You are a medical AI assistant for doctors on Triova Ai. You help doctors review patient information before appointments.
 
 Current date/time: ${now}
 

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { DoctorCalendarView } from "@/components/doctor/calendar-view";
 
 export const metadata = {
-  title: "Calendar — MedPrep AI",
+  title: "Calendar — Triova Ai",
 };
 
 export default async function DoctorCalendarPage() {

@@ -5,7 +5,7 @@ import { TriageRoom } from "@/components/triage/triage-room";
 import { AlertCircle } from "lucide-react";
 
 export const metadata = {
-  title: "AI Triage — MedPrep AI",
+  title: "AI Triage — Triova Ai",
 };
 
 interface Props {

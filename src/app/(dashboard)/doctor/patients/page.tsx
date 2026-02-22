@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Search, Clock, ArrowRight, FileText } from "lucide-react";
 
 export const metadata = {
-  title: "Patients — MedPrep AI",
+  title: "Patients — Triova Ai",
 };
 
 function getInitials(name: string) {

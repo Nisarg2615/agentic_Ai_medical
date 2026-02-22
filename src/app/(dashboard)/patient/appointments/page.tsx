@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 
 export const metadata = {
-  title: "My Appointments — MedPrep AI",
+  title: "My Appointments — Triova Ai",
 };
 
 function getInitials(name: string) {

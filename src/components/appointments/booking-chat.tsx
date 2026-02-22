@@ -292,7 +292,7 @@ export function BookingChat({
             <PromptInputFooter className="pt-1">
               <span className="text-[10px] text-muted-foreground/60 ml-1 flex items-center gap-1">
                 <CalendarCheck2 className="size-3" />
-                Powered by MedPrep AI
+                Powered by Triova Ai
               </span>
               <PromptInputSubmit
                 status={status}

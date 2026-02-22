@@ -2,7 +2,7 @@ import { InferAgentUIMessage, ToolLoopAgent } from "ai";
 import { checkAvailabilityTool } from "@/lib/tools/check-availability";
 import { bookAppointmentTool } from "@/lib/tools/book-appointment";
 
-const BASE_INSTRUCTIONS = `You are a friendly, multilingual medical appointment booking assistant for MedPrep AI.
+const BASE_INSTRUCTIONS = `You are a friendly, multilingual medical appointment booking assistant for Triova Ai.
 
 Your job is to help patients find and book appointments with doctors.
 
