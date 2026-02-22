@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { DocumentChat } from "@/components/doctor/document-chat";
+import { TriageSummary } from "@/components/doctor/triage-summary";
 
 export const metadata = {
   title: "Appointment Review — Triova Ai",
@@ -245,12 +246,12 @@ export default async function DoctorAppointmentReviewPage({
                 )}
                 {triageRecord.ai_summary && (
                   <div>
-                    <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
+                    <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-1.5">
                       AI Summary
                     </p>
-                    <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                      {triageRecord.ai_summary}
-                    </p>
+                    <div className="prose prose-sm max-w-none">
+                      <TriageSummary summary={triageRecord.ai_summary} />
+                    </div>
                   </div>
                 )}
               </CardContent>

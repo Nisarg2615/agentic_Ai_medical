@@ -18,13 +18,12 @@ import {
   CalendarDays,
   Clock,
   FileText,
-  Pill,
-  AlertTriangle,
   Heart,
   Phone,
   User,
   MessageSquare,
 } from "lucide-react";
+import { TriageSummary } from "@/components/doctor/triage-summary";
 
 export const metadata = {
   title: "Patient Detail — Triova Ai",
@@ -107,9 +106,7 @@ export default async function PatientDetailPage({
   // Fetch patient medical info (admin client for cross-user reads)
   const { data: patientMedical } = await adminDb
     .from("patient_profiles")
-    .select(
-      "date_of_birth, blood_type, allergies, medications, medical_history, emergency_contact_name, emergency_contact_phone",
-    )
+    .select("date_of_birth, blood_type")
     .eq("id", patientId)
     .single();
 
@@ -181,128 +178,57 @@ export default async function PatientDetailPage({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Medical Info */}
-        <Card className="border-border/40 shadow-sm bg-white">
-          <CardHeader className="pb-3">
-            <CardTitle className="font-heading text-base flex items-center gap-2">
-              <Pill className="size-4 text-[--color-primary]" />
-              Medical Information
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {patientMedical?.allergies &&
-              patientMedical.allergies.length > 0 && (
-                <div>
-                  <p className="text-xs font-medium text-muted-foreground mb-1.5">
-                    Allergies
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {patientMedical.allergies.map((a) => (
+      {/* AI Triage Summary */}
+      <Card className="border-border/40 shadow-sm bg-white">
+        <CardHeader className="pb-3">
+          <CardTitle className="font-heading text-base flex items-center gap-2">
+            <FileText className="size-4 text-violet-600" />
+            AI Triage Summaries
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {!triageRecords || triageRecords.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">
+              No triage records yet
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {triageRecords.map((record) => {
+                const urgency =
+                  urgencyConfig[record.urgency_assessment ?? "routine"];
+                return (
+                  <div
+                    key={record.id}
+                    className="rounded-xl border border-border/40 p-3 space-y-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs text-muted-foreground">
+                        {formatDate(record.created_at ?? "")}
+                      </p>
                       <Badge
-                        key={a}
                         variant="outline"
-                        className="rounded-full text-xs bg-red-50 text-red-700 border-red-200"
+                        className={`text-[10px] rounded-full px-2 py-0.5 ${urgency.bg} ${urgency.text} ${urgency.border}`}
                       >
-                        <AlertTriangle className="size-3 mr-1" />
-                        {a}
+                        {urgency.label}
                       </Badge>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-            {patientMedical?.medications &&
-              patientMedical.medications.length > 0 && (
-                <div>
-                  <p className="text-xs font-medium text-muted-foreground mb-1.5">
-                    Current Medications
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {patientMedical.medications.map((m) => (
-                      <Badge
-                        key={m}
-                        variant="secondary"
-                        className="rounded-full text-xs"
-                      >
-                        {m}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-            {patientMedical?.medical_history && (
-              <div>
-                <p className="text-xs font-medium text-muted-foreground mb-1">
-                  Medical History
-                </p>
-                <p className="text-sm text-[--color-dark] leading-relaxed">
-                  {patientMedical.medical_history}
-                </p>
-              </div>
-            )}
-
-            {!patientMedical && (
-              <p className="text-sm text-muted-foreground text-center py-4">
-                No medical information available
-              </p>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* AI Triage Summary */}
-        <Card className="border-border/40 shadow-sm bg-white">
-          <CardHeader className="pb-3">
-            <CardTitle className="font-heading text-base flex items-center gap-2">
-              <FileText className="size-4 text-violet-600" />
-              AI Triage Summaries
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {!triageRecords || triageRecords.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-4">
-                No triage records yet
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {triageRecords.map((record) => {
-                  const urgency =
-                    urgencyConfig[record.urgency_assessment ?? "routine"];
-                  return (
-                    <div
-                      key={record.id}
-                      className="rounded-xl border border-border/40 p-3 space-y-2"
-                    >
-                      <div className="flex items-center justify-between">
-                        <p className="text-xs text-muted-foreground">
-                          {formatDate(record.created_at ?? "")}
-                        </p>
-                        <Badge
-                          variant="outline"
-                          className={`text-[10px] rounded-full px-2 py-0.5 ${urgency.bg} ${urgency.text} ${urgency.border}`}
-                        >
-                          {urgency.label}
-                        </Badge>
-                      </div>
-                      {record.chief_complaint && (
-                        <p className="text-sm font-medium text-[--color-dark]">
-                          {record.chief_complaint}
-                        </p>
-                      )}
-                      {record.ai_summary && (
-                        <p className="text-xs text-muted-foreground line-clamp-4 leading-relaxed">
-                          {record.ai_summary}
-                        </p>
-                      )}
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+                    {record.chief_complaint && (
+                      <p className="text-sm font-medium text-[--color-dark]">
+                        {record.chief_complaint}
+                      </p>
+                    )}
+                    {record.ai_summary && (
+                      <div className="prose prose-sm max-w-none">
+                        <TriageSummary summary={record.ai_summary} />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Appointment History */}
       <Card className="border-border/40 shadow-sm bg-white">
